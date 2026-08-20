@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Catálogo de Pedidos (demo sin instalación)</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f4f5f7; color:#1f2933; }
+  .container { max-width: 960px; margin: 0 auto; padding: 20px 16px 96px; }
+  h1 { font-size: 24px; margin: 8px 0 4px; }
+  .subtitle { color:#6b7280; font-size:14px; margin-bottom:16px; }
+  .banner { background:#eef2ff; border:1px solid #c7d2fe; color:#3730a3; padding:10px 14px; border-radius:6px; margin-bottom:20px; font-size:13px; }
+  .error { background:#fde8e8; color:#9b1c1c; border:1px solid #f8b4b4; padding:10px 14px; border-radius:6px; margin-bottom:16px; }
+  .empty { text-align:center; color:#6b7280; padding:14px; }
+  .btn { display:inline-block; padding:10px 18px; border-radius:8px; background:#10b981; color:#fff; border:none; text-decoration:none; font-size:14px; cursor:pointer; }
+  .btn:hover { background:#059669; }
+  .btn.secondary { background:#1f2937; }
+  .btn.secondary:hover { background:#111827; }
+  .btn.full-width { width:100%; }
+  .btn-plain { background:#e5e7eb; border:none; padding:10px 18px; border-radius:8px; cursor:pointer; font-size:14px; }
+  .btn-plain.small { padding:5px 10px; font-size:12px; }
+  .top-actions { display:flex; justify-content:flex-end; gap:8px; max-width:960px; margin:0 auto; padding:12px 16px 0; }
+  .category-chips { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; margin-bottom:20px; -webkit-overflow-scrolling:touch; }
+  .chip { flex:0 0 auto; border:1px solid #d1d5db; background:#fff; color:#374151; padding:8px 16px; border-radius:999px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .chip.active { background:#1f2937; border-color:#1f2937; color:#fff; }
+  .category-section { margin-bottom:28px; }
+  .category-title { font-size:16px; font-weight:700; color:#374151; margin:0 0 12px; padding-bottom:6px; border-bottom:2px solid #e5e7eb; }
+  .item-form { background:#fff; padding:16px; border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:16px; }
+  .item-form-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-bottom:12px; }
+  .item-form-grid input { padding:9px 10px; border:1px solid #d1d5db; border-radius:6px; font-size:14px; }
+  .image-input-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .file-btn { display:inline-flex; align-items:center; gap:4px; cursor:pointer; white-space:nowrap; }
+  .file-btn input[type='file'] { display:none; }
+  .item-form-preview { width:44px; height:44px; object-fit:cover; border-radius:6px; border:1px solid #e5e7eb; }
+  .item-thumb { width:40px; height:40px; object-fit:cover; border-radius:6px; }
+  .cart-item-img { width:44px; height:44px; object-fit:cover; border-radius:6px; flex-shrink:0; background:#f3f4f6; }
+  table { width:100%; border-collapse:collapse; background:#fff; border-radius:8px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  th, td { padding:10px 12px; text-align:left; border-bottom:1px solid #e5e7eb; font-size:13px; }
+  th { background:#f9fafb; font-weight:600; }
+  .actions button { border:none; padding:6px 10px; border-radius:5px; cursor:pointer; font-size:12px; background:#2563eb; color:#fff; }
+  .cart-fab { position:fixed; bottom:20px; right:20px; background:#1f2937; color:#fff; border:none; padding:14px 22px; border-radius:999px; font-size:15px; font-weight:600; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,.25); display:flex; align-items:center; gap:8px; z-index:900; }
+  .cart-badge { background:#ef4444; border-radius:999px; padding:2px 8px; font-size:12px; }
+  .modal-overlay { position:fixed; inset:0; background:rgba(15,23,42,.5); display:flex; align-items:center; justify-content:center; z-index:1000; padding:16px; }
+  .modal { background:#fff; border-radius:10px; padding:24px; max-width:520px; width:100%; max-height:88vh; overflow-y:auto; }
+  .modal h2 { margin-top:0; margin-bottom:12px; font-size:20px; }
+  .resumen-grupo { margin-bottom:14px; }
+  .resumen-grupo-title { font-size:12px; font-weight:700; color:#6b7280; text-transform:uppercase; letter-spacing:.03em; margin-bottom:6px; }
+  .cart-item { display:flex; align-items:center; gap:10px; border-bottom:1px solid #e5e7eb; padding:6px 0; }
+  .cart-item-info { flex:1; min-width:0; }
+  .cart-item-name { font-weight:600; font-size:13px; }
+  .cart-item-sub { font-size:12px; color:#6b7280; }
+  .cart-total { text-align:right; font-weight:700; font-size:14px; margin-top:8px; }
+  .cart-form { display:flex; flex-direction:column; gap:12px; margin-top:16px; }
+  .cart-form label { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; color:#374151; }
+  .cart-form input { padding:8px 10px; border:1px solid #d1d5db; border-radius:6px; font-size:14px; font-weight:400; }
+  .modal-msg.err { color:#9b1c1c; font-size:13px; margin-bottom:12px; }
+  .modal-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  .center-screen { min-height:80vh; display:flex; align-items:center; justify-content:center; }
+  .confirm-box { text-align:center; background:#fff; padding:32px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,.08); max-width:360px; }
+  .confirm-check { width:56px; height:56px; border-radius:50%; background:#10b981; color:#fff; font-size:28px; display:flex; align-items:center; justify-content:center; margin:0 auto 16px; }
+</style>
+</head>
+<body>
+
+<div class="top-actions">
+  <button class="btn-plain small" id="viewToggle">Ver panel admin (demo)</button>
+</div>
+
+<div id="clienteView">
+  <div class="container">
+    <h1>Nuevo pedido</h1>
+    <div class="subtitle">Elegí una categoría, cargá producto por producto y enviá el pedido cuando termines.</div>
+    <div class="banner">Demo sin instalación — los pedidos se guardan en este navegador (localStorage). En la app real le llegarían directo al administrador.</div>
+
+    <div class="category-chips" id="categoryChips"></div>
+
+    <div class="category-section">
+      <h2 class="category-title" id="activeCategoriaTitle"></h2>
+
+      <form class="item-form" id="itemForm">
+        <div class="modal-msg err" id="itemFormError"></div>
+        <div class="item-form-grid">
+          <input id="if-codigo" placeholder="Código (opcional)" />
+          <input id="if-producto" placeholder="Producto *" />
+          <input id="if-talle" placeholder="Talle *" />
+          <input id="if-color" placeholder="Color *" />
+          <input id="if-cantidad" type="number" min="1" placeholder="Cantidad *" />
+        </div>
+        <div class="image-input-row">
+          <label class="btn-plain small file-btn">
+            📷 Sacar foto
+            <input type="file" accept="image/*" capture="environment" id="if-imagen-camara" />
+          </label>
+          <label class="btn-plain small file-btn">
+            🖼 Elegir imagen
+            <input type="file" accept="image/*" id="if-imagen-galeria" />
+          </label>
+          <img id="if-imagen-preview" class="item-form-preview" style="display:none" />
+        </div>
+        <button type="submit" class="btn secondary full-width" id="itemFormSubmit" style="margin-top:10px">Agregar</button>
+      </form>
+
+      <div id="categoriaItemsWrap"></div>
+    </div>
+
+    <button type="button" class="cart-fab" id="cartFab">
+      📋 Ver pedido completo <span class="cart-badge" id="cartBadge" style="display:none">0</span>
+    </button>
+  </div>
+</div>
+
+<div id="confirmView" style="display:none">
+  <div class="container center-screen">
+    <div class="confirm-box">
+      <div class="confirm-check">✓</div>
+      <h1>¡Pedido enviado!</h1>
+      <p id="confirmText"></p>
+      <button class="btn secondary" id="confirmNewOrder">Hacer otro pedido</button>
+    </div>
+  </div>
+</div>
+
+<div id="adminView" class="container" style="display:none">
+  <h1>Panel admin (demo)</h1>
+  <div class="subtitle">Así verías vos los pedidos que van llegando de tus clientes.</div>
+  <div style="margin-bottom:16px">
+    <button class="btn" id="adminExportExcel">Exportar a Excel (una pestaña por categoría)</button>
+  </div>
+  <table>
+    <thead><tr><th>Pedido</th><th>Fecha</th><th>Ítems</th><th>Cantidad total</th><th></th></tr></thead>
+    <tbody id="adminRows"></tbody>
+  </table>
+</div>
+
+<div class="modal-overlay" id="resumenModal" style="display:none">
+  <div class="modal">
+    <h2>Pedido completo</h2>
+    <div id="resumenWrap"></div>
+    <div class="modal-msg err" id="checkoutError"></div>
+    <div class="modal-actions" id="resumenActions">
+      <button type="button" class="btn-plain" id="resumenClose">Cerrar</button>
+      <button type="button" class="btn secondary" id="resumenEnviar">Enviar pedido</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="pedidoDetailModal" style="display:none">
+  <div class="modal">
+    <h2 id="pedidoDetailTitle">Pedido</h2>
+    <div id="pedidoDetailWrap"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-plain" id="pedidoDetailClose">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CATEGORIAS = ['REMERAS ADULTOS', 'REMERAS NIÑOS', 'COCINA', 'PRESIDIO', 'BEBES', 'PERROS'];
+const PEDIDOS_KEY = 'demo_catalogo_pedidos_v3';
+
+function loadPedidos() {
+  try {
+    const raw = localStorage.getItem(PEDIDOS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (err) { return []; }
+}
+
+function savePedidos(list) {
+  try { localStorage.setItem(PEDIDOS_KEY, JSON.stringify(list)); } catch (err) { /* sin persistencia */ }
+}
+
+let pedidos = loadPedidos();
+let cart = []; // items del pedido en curso: { categoria, codigo, producto, talle, color, cantidad }
+let activeCategoria = CATEGORIAS[0];
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function resizeImageFile(file, maxWidth, quality) {
+  maxWidth = maxWidth || 900;
+  quality = quality || 0.75;
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => reject(new Error('No se pudo procesar la imagen'));
+      img.src = evt.target.result;
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+    reader.readAsDataURL(file);
+  });
+}
+
+let currentImagen = '';
+
+function handleImageInput(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  resizeImageFile(file).then(dataUrl => {
+    currentImagen = dataUrl;
+    const preview = document.getElementById('if-imagen-preview');
+    preview.src = dataUrl;
+    preview.style.display = 'inline-block';
+  }).catch(err => {
+    document.getElementById('itemFormError').textContent = err.message;
+  });
+}
+
+document.getElementById('if-imagen-camara').addEventListener('change', handleImageInput);
+document.getElementById('if-imagen-galeria').addEventListener('change', handleImageInput);
+
+/* ---------------- Chips de categoría ---------------- */
+function renderCategoryChips() {
+  const wrap = document.getElementById('categoryChips');
+  wrap.innerHTML = '';
+  CATEGORIAS.forEach(c => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `chip ${activeCategoria === c ? 'active' : ''}`;
+    chip.textContent = c;
+    chip.addEventListener('click', () => {
+      activeCategoria = c;
+      renderCategoryChips();
+      renderCategoriaActiva();
+    });
+    wrap.appendChild(chip);
+  });
+}
+
+/* ---------------- Formulario + lista de la categoría activa ---------------- */
+function renderCategoriaActiva() {
+  document.getElementById('activeCategoriaTitle').textContent = activeCategoria;
+  document.getElementById('itemFormError').textContent = '';
+
+  const wrap = document.getElementById('categoriaItemsWrap');
+  const items = cart.map((item, index) => ({ item, index })).filter(({ item }) => item.categoria === activeCategoria);
+
+  if (items.length === 0) {
+    wrap.innerHTML = '<p class="empty">Todavía no agregaste productos en esta categoría.</p>';
+    return;
+  }
+
+  const rows = items.map(({ item, index }) => `
+    <tr>
+      <td>${item.imagen ? `<img src="${item.imagen}" class="item-thumb" />` : '—'}</td>
+      <td>${escapeHtml(item.codigo)}</td>
+      <td>${escapeHtml(item.producto)}</td>
+      <td>${escapeHtml(item.talle)}</td>
+      <td>${escapeHtml(item.color)}</td>
+      <td>${item.cantidad}</td>
+      <td><button type="button" class="btn-plain small" data-remove="${index}">Quitar</button></td>
+    </tr>`).join('');
+
+  wrap.innerHTML = `
+    <table>
+      <thead><tr><th>Imagen</th><th>Código</th><th>Producto</th><th>Talle</th><th>Color</th><th>Cantidad</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
+  wrap.querySelectorAll('[data-remove]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      cart.splice(Number(btn.dataset.remove), 1);
+      renderCategoriaActiva();
+      updateCartBadge();
+    });
+  });
+}
+
+document.getElementById('itemForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const errorEl = document.getElementById('itemFormError');
+  errorEl.textContent = '';
+
+  const codigo = document.getElementById('if-codigo').value.trim();
+  const producto = document.getElementById('if-producto').value.trim();
+  const talle = document.getElementById('if-talle').value.trim();
+  const color = document.getElementById('if-color').value.trim();
+  const cantidad = Number(document.getElementById('if-cantidad').value);
+
+  if (!producto) { errorEl.textContent = 'Ingresá el nombre del producto.'; return; }
+  if (!talle) { errorEl.textContent = 'Ingresá el talle.'; return; }
+  if (!color) { errorEl.textContent = 'Ingresá el color.'; return; }
+  if (!cantidad || cantidad < 1) { errorEl.textContent = 'Ingresá una cantidad válida.'; return; }
+
+  cart.push({ categoria: activeCategoria, codigo, producto, imagen: currentImagen, talle, color, cantidad });
+  document.getElementById('itemForm').reset();
+  currentImagen = '';
+  const preview = document.getElementById('if-imagen-preview');
+  preview.style.display = 'none';
+  preview.src = '';
+  renderCategoriaActiva();
+  updateCartBadge();
+});
+
+function updateCartBadge() {
+  const total = cart.reduce((s, i) => s + (Number(i.cantidad) || 0), 0);
+  const badge = document.getElementById('cartBadge');
+  badge.textContent = total;
+  badge.style.display = total > 0 ? 'inline-block' : 'none';
+}
+
+/* ---------------- Resumen / envío ---------------- */
+function openResumen() {
+  renderResumen();
+  document.getElementById('resumenModal').style.display = 'flex';
+}
+
+function renderResumen() {
+  const wrap = document.getElementById('resumenWrap');
+  const enviarBtn = document.getElementById('resumenEnviar');
+  document.getElementById('checkoutError').textContent = '';
+
+  if (cart.length === 0) {
+    wrap.innerHTML = '<p class="empty">Todavía no agregaste productos.</p>';
+    enviarBtn.style.display = 'none';
+    return;
+  }
+
+  enviarBtn.style.display = 'inline-block';
+
+  const grupos = CATEGORIAS
+    .map(c => ({ categoria: c, items: cart.map((item, index) => ({ item, index })).filter(({ item }) => item.categoria === c) }))
+    .filter(g => g.items.length > 0);
+
+  const gruposHtml = grupos.map(grupo => `
+    <div class="resumen-grupo">
+      <div class="resumen-grupo-title">${escapeHtml(grupo.categoria)}</div>
+      ${grupo.items.map(({ item, index }) => `
+        <div class="cart-item">
+          <img src="${item.imagen || ''}" class="cart-item-img" style="${item.imagen ? '' : 'display:none'}" />
+          <div class="cart-item-info">
+            <div class="cart-item-name">${item.codigo ? escapeHtml(item.codigo) + ' — ' : ''}${escapeHtml(item.producto)}</div>
+            <div class="cart-item-sub">Talle ${escapeHtml(item.talle)} · ${escapeHtml(item.color)} · Cant. ${item.cantidad}</div>
+          </div>
+          <button type="button" class="btn-plain small" data-remove="${index}">Quitar</button>
+        </div>`).join('')}
+    </div>`).join('');
+
+  const total = cart.reduce((s, i) => s + (Number(i.cantidad) || 0), 0);
+  wrap.innerHTML = gruposHtml + `<div class="cart-total">Total: ${total} unidades</div>`;
+
+  wrap.querySelectorAll('[data-remove]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      cart.splice(Number(btn.dataset.remove), 1);
+      renderResumen();
+      renderCategoriaActiva();
+      updateCartBadge();
+    });
+  });
+}
+
+document.getElementById('cartFab').addEventListener('click', openResumen);
+document.getElementById('resumenClose').addEventListener('click', () => { document.getElementById('resumenModal').style.display = 'none'; });
+
+document.getElementById('resumenEnviar').addEventListener('click', () => {
+  const errorEl = document.getElementById('checkoutError');
+  errorEl.textContent = '';
+
+  if (cart.length === 0) { errorEl.textContent = 'Agregá al menos un producto antes de enviar.'; return; }
+
+  const pedido = {
+    id: pedidos.reduce((m, p) => Math.max(m, p.id), 0) + 1,
+    created_at: new Date().toISOString(),
+    items: cart,
+  };
+  pedidos.unshift(pedido);
+  savePedidos(pedidos);
+
+  document.getElementById('resumenModal').style.display = 'none';
+  document.getElementById('confirmText').textContent = 'Recibimos tu pedido. Nos pondremos en contacto para confirmarlo.';
+  document.getElementById('clienteView').style.display = 'none';
+  document.getElementById('confirmView').style.display = 'block';
+
+  cart = [];
+  updateCartBadge();
+  renderCategoriaActiva();
+});
+
+document.getElementById('confirmNewOrder').addEventListener('click', () => {
+  document.getElementById('confirmView').style.display = 'none';
+  document.getElementById('clienteView').style.display = 'block';
+});
+
+/* ---------------- Panel admin (demo) ---------------- */
+function renderAdmin() {
+  const tbody = document.getElementById('adminRows');
+  tbody.innerHTML = '';
+  if (pedidos.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty">Todavía no llegaron pedidos.</td></tr>';
+    return;
+  }
+  pedidos.forEach(p => {
+    const totalCantidad = p.items.reduce((s, i) => s + (Number(i.cantidad) || 0), 0);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>#${p.id}</td>
+      <td>${new Date(p.created_at).toLocaleString('es-AR')}</td>
+      <td>${p.items.length}</td>
+      <td>${totalCantidad}</td>
+      <td class="actions"><button data-id="${p.id}">Ver</button></td>`;
+    tr.querySelector('button').addEventListener('click', () => openPedidoDetail(p.id));
+    tbody.appendChild(tr);
+  });
+}
+
+function openPedidoDetail(id) {
+  const pedido = pedidos.find(p => p.id === id);
+  if (!pedido) return;
+  document.getElementById('pedidoDetailTitle').textContent = `Pedido #${pedido.id}`;
+
+  const grupos = CATEGORIAS
+    .map(c => ({ categoria: c, items: pedido.items.filter(it => it.categoria === c) }))
+    .filter(g => g.items.length > 0);
+
+  document.getElementById('pedidoDetailWrap').innerHTML = grupos.map(grupo => `
+    <div class="resumen-grupo">
+      <div class="resumen-grupo-title">${escapeHtml(grupo.categoria)}</div>
+      <table>
+        <thead><tr><th>Imagen</th><th>Código</th><th>Producto</th><th>Talle</th><th>Color</th><th>Cantidad</th></tr></thead>
+        <tbody>
+          ${grupo.items.map(it => `<tr><td>${it.imagen ? `<img src="${it.imagen}" class="item-thumb" />` : '—'}</td><td>${escapeHtml(it.codigo)}</td><td>${escapeHtml(it.producto)}</td><td>${escapeHtml(it.talle)}</td><td>${escapeHtml(it.color)}</td><td>${it.cantidad}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`).join('');
+
+  document.getElementById('pedidoDetailModal').style.display = 'flex';
+}
+
+document.getElementById('pedidoDetailClose').addEventListener('click', () => {
+  document.getElementById('pedidoDetailModal').style.display = 'none';
+});
+
+document.getElementById('adminExportExcel').addEventListener('click', async () => {
+  const btn = document.getElementById('adminExportExcel');
+  btn.disabled = true;
+  btn.textContent = 'Generando...';
+  try {
+    const workbook = new ExcelJS.Workbook();
+
+    CATEGORIAS.forEach(categoria => {
+      const filas = [];
+      pedidos.forEach(p => {
+        p.items.filter(it => it.categoria === categoria).forEach(it => {
+          filas.push({ pedido_id: p.id, created_at: new Date(p.created_at).toLocaleString('es-AR'), ...it });
+        });
+      });
+      if (filas.length === 0) return;
+
+      const sheet = workbook.addWorksheet(categoria.substring(0, 31));
+      sheet.columns = [
+        { header: 'N° Pedido', key: 'pedido_id', width: 10 },
+        { header: 'Fecha', key: 'created_at', width: 20 },
+        { header: 'Código', key: 'codigo', width: 12 },
+        { header: 'Producto', key: 'producto', width: 28 },
+        { header: 'Imagen', key: 'imagen_col', width: 12 },
+        { header: 'Talle', key: 'talle', width: 10 },
+        { header: 'Color', key: 'color', width: 14 },
+        { header: 'Cantidad', key: 'cantidad', width: 10 },
+      ];
+      sheet.getRow(1).font = { bold: true };
+      sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE5E7EB' } };
+
+      filas.forEach(r => {
+        const row = sheet.addRow({
+          pedido_id: r.pedido_id, created_at: r.created_at, codigo: r.codigo,
+          producto: r.producto, talle: r.talle, color: r.color, cantidad: r.cantidad,
+        });
+        row.height = 46;
+
+        if (r.imagen && /^data:image\/(\w+);base64,/.test(r.imagen)) {
+          try {
+            const ext = r.imagen.match(/^data:image\/(\w+);base64,/)[1].replace('jpg', 'jpeg');
+            const imgId = workbook.addImage({ base64: r.imagen, extension: ext });
+            sheet.addImage(imgId, { tl: { col: 4.1, row: row.number - 1 + 0.05 }, ext: { width: 50, height: 50 } });
+          } catch (e) { /* imagen inválida, se omite */ }
+        }
+      });
+
+      const totalRow = sheet.addRow({ producto: 'TOTAL', cantidad: filas.reduce((s, r) => s + r.cantidad, 0) });
+      totalRow.font = { bold: true };
+    });
+
+    if (workbook.worksheets.length === 0) {
+      workbook.addWorksheet('Pedidos').addRow(['Todavía no hay pedidos.']);
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'pedidos.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    alert('No se pudo generar el Excel: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Exportar a Excel (una pestaña por categoría)';
+  }
+});
+
+document.getElementById('viewToggle').addEventListener('click', () => {
+  const adminView = document.getElementById('adminView');
+  const adminVisible = adminView.style.display !== 'none';
+  document.getElementById('confirmView').style.display = 'none';
+  if (!adminVisible) {
+    document.getElementById('clienteView').style.display = 'none';
+    adminView.style.display = 'block';
+    document.getElementById('viewToggle').textContent = 'Volver al catálogo';
+    renderAdmin();
+  } else {
+    adminView.style.display = 'none';
+    document.getElementById('clienteView').style.display = 'block';
+    document.getElementById('viewToggle').textContent = 'Ver panel admin (demo)';
+  }
+});
+
+renderCategoryChips();
+renderCategoriaActiva();
+updateCartBadge();
+</script>
+</body>
+</html>
