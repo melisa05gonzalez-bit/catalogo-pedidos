@@ -43,6 +43,13 @@ export function getPedidoDetail(id) {
   return fetch(`/api/admin/pedidos/${id}`, { headers: authHeaders() }).then(handleResponse);
 }
 
+export function deletePedido(id) {
+  return fetch(`/api/admin/pedidos/${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  }).then(handleResponse);
+}
+
 export function updatePedidoEstado(id, estado) {
   return fetch(`/api/admin/pedidos/${id}`, {
     method: 'PATCH',

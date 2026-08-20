@@ -152,6 +152,7 @@
     <h2 id="pedidoDetailTitle">Pedido</h2>
     <div id="pedidoDetailWrap"></div>
     <div class="modal-actions">
+      <button type="button" class="btn-plain" id="pedidoDetailDelete" style="background:#fde8e8;color:#9b1c1c;margin-right:auto">Eliminar pedido</button>
       <button type="button" class="btn-plain" id="pedidoDetailClose">Cerrar</button>
     </div>
   </div>
@@ -409,15 +410,27 @@ function renderAdmin() {
       <td>${new Date(p.created_at).toLocaleString('es-AR')}</td>
       <td>${p.items.length}</td>
       <td>${totalCantidad}</td>
-      <td class="actions"><button data-id="${p.id}">Ver</button></td>`;
-    tr.querySelector('button').addEventListener('click', () => openPedidoDetail(p.id));
+      <td class="actions"><button data-view="${p.id}">Ver</button><button data-del="${p.id}">Eliminar</button></td>`;
+    tr.querySelector('[data-view]').addEventListener('click', () => openPedidoDetail(p.id));
+    tr.querySelector('[data-del]').addEventListener('click', () => deletePedidoDemo(p.id));
     tbody.appendChild(tr);
   });
 }
 
+function deletePedidoDemo(id) {
+  if (!confirm('¿Eliminar este pedido? No se puede deshacer.')) return;
+  pedidos = pedidos.filter(p => p.id !== id);
+  savePedidos(pedidos);
+  renderAdmin();
+  document.getElementById('pedidoDetailModal').style.display = 'none';
+}
+
+let currentDetailId = null;
+
 function openPedidoDetail(id) {
   const pedido = pedidos.find(p => p.id === id);
   if (!pedido) return;
+  currentDetailId = id;
   document.getElementById('pedidoDetailTitle').textContent = `Pedido #${pedido.id}`;
 
   const grupos = CATEGORIAS
@@ -440,6 +453,10 @@ function openPedidoDetail(id) {
 
 document.getElementById('pedidoDetailClose').addEventListener('click', () => {
   document.getElementById('pedidoDetailModal').style.display = 'none';
+});
+
+document.getElementById('pedidoDetailDelete').addEventListener('click', () => {
+  if (currentDetailId != null) deletePedidoDemo(currentDetailId);
 });
 
 document.getElementById('adminExportExcel').addEventListener('click', async () => {

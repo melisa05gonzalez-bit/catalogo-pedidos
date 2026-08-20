@@ -7,6 +7,7 @@ import {
   getPedidos,
   getPedidoDetail,
   updatePedidoEstado,
+  deletePedido,
   exportPedidosExcel,
 } from './adminApi';
 import { CATEGORIAS } from './categorias';
@@ -51,7 +52,7 @@ function LoginForm({ onSuccess }) {
   );
 }
 
-function PedidoDetailModal({ pedidoId, onClose, onChanged }) {
+function PedidoDetailModal({ pedidoId, onClose, onChanged, onDeleted }) {
   const [pedido, setPedido] = useState(null);
   const [error, setError] = useState('');
 
@@ -65,6 +66,16 @@ function PedidoDetailModal({ pedidoId, onClose, onChanged }) {
       await updatePedidoEstado(pedidoId, nuevoEstado);
       setPedido({ ...pedido, estado: nuevoEstado });
       onChanged();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDelete() {
+    if (!window.confirm('¿Eliminar este pedido? No se puede deshacer.')) return;
+    try {
+      await deletePedido(pedidoId);
+      onDeleted();
     } catch (err) {
       setError(err.message);
     }
@@ -120,6 +131,9 @@ function PedidoDetailModal({ pedidoId, onClose, onChanged }) {
               </div>
             ))}
             <div className="modal-actions">
+              <button type="button" className="btn-plain" onClick={handleDelete} style={{ background: '#fde8e8', color: '#9b1c1c', marginRight: 'auto' }}>
+                Eliminar pedido
+              </button>
               <button type="button" className="btn-plain" onClick={onClose}>
                 Cerrar
               </button>
@@ -170,6 +184,17 @@ function AdminPage() {
     setError('');
     try {
       await exportPedidosExcel();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteFromList(id) {
+    if (!window.confirm('¿Eliminar este pedido? No se puede deshacer.')) return;
+    setError('');
+    try {
+      await deletePedido(id);
+      load();
     } catch (err) {
       setError(err.message);
     }
@@ -228,6 +253,7 @@ function AdminPage() {
                   <td>{p.estado}</td>
                   <td className="actions">
                     <button onClick={() => setSelectedId(p.id)}>Ver</button>
+                    <button onClick={() => handleDeleteFromList(p.id)}>Eliminar</button>
                   </td>
                 </tr>
               ))}
@@ -236,7 +262,15 @@ function AdminPage() {
         )}
 
         {selectedId && (
-          <PedidoDetailModal pedidoId={selectedId} onClose={() => setSelectedId(null)} onChanged={load} />
+          <PedidoDetailModal
+            pedidoId={selectedId}
+            onClose={() => setSelectedId(null)}
+            onChanged={load}
+            onDeleted={() => {
+              setSelectedId(null);
+              load();
+            }}
+          />
         )}
       </div>
     </div>

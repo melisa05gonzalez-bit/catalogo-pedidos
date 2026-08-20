@@ -48,6 +48,17 @@ router.get('/pedidos/:id', async (req, res, next) => {
   }
 });
 
+// DELETE /api/admin/pedidos/:id - eliminar un pedido
+router.delete('/pedidos/:id', async (req, res, next) => {
+  try {
+    const { rowCount } = await pool.query('DELETE FROM pedidos WHERE id = $1', [req.params.id]);
+    if (rowCount === 0) return res.status(404).json({ error: 'No encontrado' });
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
 // PATCH /api/admin/pedidos/:id - actualizar estado (nuevo / atendido)
 router.patch('/pedidos/:id', async (req, res, next) => {
   try {
