@@ -23,6 +23,7 @@
   .btn-plain { background:#e5e7eb; border:none; padding:10px 18px; border-radius:8px; cursor:pointer; font-size:14px; }
   .btn-plain.small { padding:5px 10px; font-size:12px; }
   .top-actions { display:flex; justify-content:flex-end; gap:8px; max-width:960px; margin:0 auto; padding:12px 16px 0; }
+  .admin-link-row { display:flex; justify-content:flex-end; margin-bottom:8px; }
   .category-chips { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; margin-bottom:20px; -webkit-overflow-scrolling:touch; }
   .chip { flex:0 0 auto; border:1px solid #d1d5db; background:#fff; color:#374151; padding:8px 16px; border-radius:999px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
   .chip.active { background:#1f2937; border-color:#1f2937; color:#fff; }
@@ -65,12 +66,12 @@
 </head>
 <body>
 
-<div class="top-actions">
-  <button class="btn-plain small" id="viewToggle">Ver panel admin (demo)</button>
-</div>
-
 <div id="clienteView">
   <div class="container">
+    <div class="admin-link-row">
+      <button class="btn-plain small" id="viewToggle">📋 Lista de pedidos (admin, demo)</button>
+    </div>
+
     <h1>Nuevo pedido</h1>
     <div class="subtitle">Elegí una categoría, cargá producto por producto y enviá el pedido cuando termines.</div>
     <div class="banner">Demo sin instalación — los pedidos se guardan en este navegador (localStorage). En la app real le llegarían directo al administrador.</div>
@@ -464,17 +465,41 @@ document.getElementById('adminExportExcel').addEventListener('click', async () =
   btn.disabled = true;
   btn.textContent = 'Generando...';
   try {
-    const workbook = new ExcelJS.Workbook();
-
-    CATEGORIAS.forEach(categoria => {
+    const porCategoria = CATEGORIAS.map(categoria => {
       const filas = [];
       pedidos.forEach(p => {
         p.items.filter(it => it.categoria === categoria).forEach(it => {
           filas.push({ pedido_id: p.id, created_at: new Date(p.created_at).toLocaleString('es-AR'), ...it });
         });
       });
-      if (filas.length === 0) return;
+      return { categoria, filas };
+    }).filter(c => c.filas.length > 0);
 
+    const workbook = new ExcelJS.Workbook();
+
+    const resumenSheet = workbook.addWorksheet('Resumen');
+    resumenSheet.columns = [
+      { header: 'Categoría', key: 'categoria', width: 24 },
+      { header: 'Cantidad total', key: 'total', width: 16 },
+    ];
+    resumenSheet.getRow(1).font = { bold: true };
+    resumenSheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE5E7EB' } };
+
+    if (porCategoria.length === 0) {
+      resumenSheet.addRow({ categoria: 'Todavía no hay pedidos.', total: '' });
+    } else {
+      let granTotal = 0;
+      porCategoria.forEach(({ categoria, filas }) => {
+        const total = filas.reduce((s, r) => s + r.cantidad, 0);
+        granTotal += total;
+        resumenSheet.addRow({ categoria, total });
+      });
+      const granTotalRow = resumenSheet.addRow({ categoria: 'TOTAL GENERAL', total: granTotal });
+      granTotalRow.font = { bold: true };
+      granTotalRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+    }
+
+    porCategoria.forEach(({ categoria, filas }) => {
       const sheet = workbook.addWorksheet(categoria.substring(0, 31));
       sheet.columns = [
         { header: 'N° Pedido', key: 'pedido_id', width: 10 },
@@ -509,10 +534,6 @@ document.getElementById('adminExportExcel').addEventListener('click', async () =
       totalRow.font = { bold: true };
     });
 
-    if (workbook.worksheets.length === 0) {
-      workbook.addWorksheet('Pedidos').addRow(['Todavía no hay pedidos.']);
-    }
-
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
@@ -543,7 +564,7 @@ document.getElementById('viewToggle').addEventListener('click', () => {
   } else {
     adminView.style.display = 'none';
     document.getElementById('clienteView').style.display = 'block';
-    document.getElementById('viewToggle').textContent = 'Ver panel admin (demo)';
+    document.getElementById('viewToggle').textContent = '📋 Lista de pedidos (admin, demo)';
   }
 });
 

@@ -163,6 +163,12 @@ function ClientePage() {
 
   return (
     <div className="container">
+      <div className="admin-link-row">
+        <a href="/admin" className="btn-plain small">
+          📋 Lista de pedidos (admin)
+        </a>
+      </div>
+
       <h1>Nuevo pedido</h1>
       <div className="subtitle">Elegí una categoría, cargá producto por producto y enviá el pedido cuando termines.</div>
 

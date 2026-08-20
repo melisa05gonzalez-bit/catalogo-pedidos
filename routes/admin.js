@@ -88,12 +88,36 @@ router.get('/export/excel', async (req, res, next) => {
       ORDER BY i.categoria, p.created_at DESC, p.id, i.id
     `);
 
+    const porCategoria = CATEGORIAS.map((categoria) => ({
+      categoria,
+      filas: rows.filter((r) => r.categoria === categoria),
+    })).filter((c) => c.filas.length > 0);
+
     const workbook = new ExcelJS.Workbook();
 
-    CATEGORIAS.forEach((categoria) => {
-      const filas = rows.filter((r) => r.categoria === categoria);
-      if (filas.length === 0) return;
+    const resumenSheet = workbook.addWorksheet('Resumen');
+    resumenSheet.columns = [
+      { header: 'Categoría', key: 'categoria', width: 24 },
+      { header: 'Cantidad total', key: 'total', width: 16 },
+    ];
+    resumenSheet.getRow(1).font = { bold: true };
+    resumenSheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE5E7EB' } };
 
+    if (porCategoria.length === 0) {
+      resumenSheet.addRow({ categoria: 'Todavía no hay pedidos.', total: '' });
+    } else {
+      let granTotal = 0;
+      porCategoria.forEach(({ categoria, filas }) => {
+        const total = filas.reduce((s, r) => s + r.cantidad, 0);
+        granTotal += total;
+        resumenSheet.addRow({ categoria, total });
+      });
+      const granTotalRow = resumenSheet.addRow({ categoria: 'TOTAL GENERAL', total: granTotal });
+      granTotalRow.font = { bold: true };
+      granTotalRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+    }
+
+    porCategoria.forEach(({ categoria, filas }) => {
       const sheet = workbook.addWorksheet(categoria.substring(0, 31));
       sheet.columns = [
         { header: 'N° Pedido', key: 'pedido_id', width: 10 },
@@ -137,10 +161,6 @@ router.get('/export/excel', async (req, res, next) => {
       const totalRow = sheet.addRow({ producto: 'TOTAL', cantidad: filas.reduce((s, r) => s + r.cantidad, 0) });
       totalRow.font = { bold: true };
     });
-
-    if (workbook.worksheets.length === 0) {
-      workbook.addWorksheet('Pedidos').addRow(['Todavía no hay pedidos.']);
-    }
 
     res.setHeader(
       'Content-Type',
